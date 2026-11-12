@@ -1,4 +1,5 @@
 [phases.setup]
+nixPkgs = ["ffmpeg"]
 cacheDirectories = ["node_modules"]
 
 [phases.build]

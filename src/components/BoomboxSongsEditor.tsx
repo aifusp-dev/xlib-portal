@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Disc3, Trash2, Upload } from "lucide-react";
-import { SongConfig, StudioFile, sanitizePath, soundKeyRef } from "@/lib/studio";
+import { Disc3, Loader2, Trash2, Upload } from "lucide-react";
+import { SongConfig, StudioFile, convertAudioToMonoOgg, needsAudioConversion, sanitizePath, soundKeyRef } from "@/lib/studio";
 
 const NAMESPACE = "xboombox";
 
@@ -32,6 +32,7 @@ const labelCls = "text-[10px] text-ink-2 uppercase font-black tracking-widest";
 export default function BoomboxSongsEditor({ songs, mutateSongs, mutateSounds, rawFiles, mutateRawFiles }: BoomboxSongsEditorProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [converting, setConverting] = useState(false);
   const [newId, setNewId] = useState("");
   const [newDisplayName, setNewDisplayName] = useState("");
   const [newArtist, setNewArtist] = useState("");
@@ -40,10 +41,12 @@ export default function BoomboxSongsEditor({ songs, mutateSongs, mutateSounds, r
   const ids = Object.keys(songs).sort();
 
   const addSong = (files: FileList | File[]) => {
-    const oggFile = Array.from(files).find((f) => f.name.toLowerCase().endsWith(".ogg"));
-    if (!oggFile) return;
+    const audioFile = Array.from(files).find(
+      (f) => f.name.toLowerCase().endsWith(".ogg") || needsAudioConversion(f.name)
+    );
+    if (!audioFile) return;
 
-    const id = sanitizePath(newId.trim() || oggFile.name.replace(/\.ogg$/i, ""));
+    const id = sanitizePath(newId.trim() || audioFile.name.replace(/\.[^.]+$/, ""));
     if (!id) return;
     if (songs[id]) {
       alert(`Ya existe una canción con el id "${id}".`);
@@ -51,34 +54,43 @@ export default function BoomboxSongsEditor({ songs, mutateSongs, mutateSounds, r
     }
 
     (async () => {
-      const buffer = await oggFile.arrayBuffer();
-      const inferredPath = soundOggPath(id);
+      setConverting(true);
+      try {
+        const buffer = needsAudioConversion(audioFile.name)
+          ? await convertAudioToMonoOgg(audioFile)
+          : await audioFile.arrayBuffer();
+        const inferredPath = soundOggPath(id);
 
-      mutateRawFiles((prev) => {
-        const next = [...prev];
-        const idx = next.findIndex((f) => f.inferredPath === inferredPath);
-        const entry: StudioFile = { name: `${id}.ogg`, content: buffer, type: "raw", inferredPath };
-        if (idx !== -1) next[idx] = entry; else next.push(entry);
-        return next;
-      });
+        mutateRawFiles((prev) => {
+          const next = [...prev];
+          const idx = next.findIndex((f) => f.inferredPath === inferredPath);
+          const entry: StudioFile = { name: `${id}.ogg`, content: buffer, type: "raw", inferredPath };
+          if (idx !== -1) next[idx] = entry; else next.push(entry);
+          return next;
+        });
 
-      mutateSounds((draft) => {
-        draft[`${NAMESPACE}/${id}`] = { sounds: [soundKeyRef(NAMESPACE, id)] };
-      });
+        mutateSounds((draft) => {
+          draft[`${NAMESPACE}/${id}`] = { sounds: [soundKeyRef(NAMESPACE, id)] };
+        });
 
-      mutateSongs((draft) => {
-        draft[id] = {
-          displayName: newDisplayName.trim() || id,
-          artist: newArtist.trim() || "unknown",
-          duration: newDuration.trim() || "0:00",
-          soundId: soundKeyRef(NAMESPACE, id),
-        };
-      });
+        mutateSongs((draft) => {
+          draft[id] = {
+            displayName: newDisplayName.trim() || id,
+            artist: newArtist.trim() || "unknown",
+            duration: newDuration.trim() || "0:00",
+            soundId: soundKeyRef(NAMESPACE, id),
+          };
+        });
 
-      setNewId("");
-      setNewDisplayName("");
-      setNewArtist("");
-      setNewDuration("");
+        setNewId("");
+        setNewDisplayName("");
+        setNewArtist("");
+        setNewDuration("");
+      } catch (err) {
+        alert(err instanceof Error ? err.message : "No se ha podido convertir el audio");
+      } finally {
+        setConverting(false);
+      }
     })();
   };
 
@@ -102,7 +114,7 @@ export default function BoomboxSongsEditor({ songs, mutateSongs, mutateSounds, r
         className={`bg-surface-0 p-8 rounded-lg border-2 border-dashed transition-colors space-y-4 ${dragOver ? "border-accent/50 bg-accent/5" : "border-line hover:border-accent/30"}`}
       >
         <h4 className="eyebrow">
-          Nueva canción <span className="text-ink-3 normal-case font-medium">(rellena los datos y arrastra el .ogg, o dale a Subir)</span>
+          Nueva canción <span className="text-ink-3 normal-case font-medium">(rellena los datos y arrastra el .ogg/.mp3, o dale a Subir)</span>
         </h4>
 
         <div className="grid grid-cols-4 gap-3">
@@ -125,15 +137,16 @@ export default function BoomboxSongsEditor({ songs, mutateSongs, mutateSounds, r
         </div>
 
         <div className="flex justify-end">
-          <button onClick={() => fileInputRef.current?.click()} className="badge badge-ia flex items-center gap-1.5">
-            <Upload className="w-3 h-3" /> Subir .ogg
+          <button onClick={() => fileInputRef.current?.click()} disabled={converting} className="badge badge-ia flex items-center gap-1.5 disabled:opacity-60">
+            {converting ? <Loader2 className="w-3 h-3 animate-spin" /> : <Upload className="w-3 h-3" />}
+            {converting ? "Convirtiendo…" : "Subir .ogg o .mp3"}
           </button>
-          <input type="file" ref={fileInputRef} onChange={(e) => e.target.files && addSong(e.target.files)} className="hidden" accept=".ogg" />
+          <input type="file" ref={fileInputRef} onChange={(e) => e.target.files && addSong(e.target.files)} className="hidden" accept=".ogg,.mp3,.wav,.m4a,.flac" />
         </div>
         <p className="hint">
           El id se usa como nombre de fichero (<code className="text-accent">xBoomBox/songs/&lt;id&gt;.yml</code>) y
           como clave del sonido (<code className="text-accent">xboombox:&lt;id&gt;</code>). Si lo dejas vacío se usa
-          el nombre del propio .ogg.
+          el nombre del propio fichero. Si subes .mp3/.wav/.m4a/.flac se convierte automáticamente a .ogg mono.
         </p>
       </div>
 

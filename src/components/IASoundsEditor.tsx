@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Music4, Trash2, Upload } from "lucide-react";
-import { StudioFile, sanitizePath, soundKeyRef } from "@/lib/studio";
+import { Loader2, Music4, Trash2, Upload } from "lucide-react";
+import { StudioFile, convertAudioToMonoOgg, needsAudioConversion, sanitizePath, soundKeyRef } from "@/lib/studio";
 
 interface IASoundsEditorProps {
   namespace: string;
@@ -26,6 +26,7 @@ const soundOggPath = (ns: string, soundId: string) =>
 export default function IASoundsEditor({ namespace, sounds, rawFiles, mutateSounds, mutateRawFiles }: IASoundsEditorProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [converting, setConverting] = useState(false);
 
   const prefix = `${namespace}/`;
   const soundIds = useMemo(
@@ -34,33 +35,45 @@ export default function IASoundsEditor({ namespace, sounds, rawFiles, mutateSoun
   );
 
   const handleFiles = (files: FileList | File[]) => {
-    const oggFiles = Array.from(files).filter((f) => f.name.toLowerCase().endsWith(".ogg"));
-    if (oggFiles.length === 0) return;
+    const audioFiles = Array.from(files).filter(
+      (f) => f.name.toLowerCase().endsWith(".ogg") || needsAudioConversion(f.name)
+    );
+    if (audioFiles.length === 0) return;
 
     (async () => {
-      const newRaw: { soundId: string; buffer: ArrayBuffer }[] = [];
-      for (const file of oggFiles) {
-        const soundId = sanitizePath(file.name.replace(/\.ogg$/i, ""));
-        if (!soundId) continue;
-        newRaw.push({ soundId, buffer: await file.arrayBuffer() });
+      setConverting(true);
+      try {
+        const newRaw: { soundId: string; buffer: ArrayBuffer }[] = [];
+        for (const file of audioFiles) {
+          const soundId = sanitizePath(file.name.replace(/\.[^.]+$/, ""));
+          if (!soundId) continue;
+          const buffer = needsAudioConversion(file.name)
+            ? await convertAudioToMonoOgg(file)
+            : await file.arrayBuffer();
+          newRaw.push({ soundId, buffer });
+        }
+
+        mutateRawFiles((prev) => {
+          const next = [...prev];
+          for (const { soundId, buffer } of newRaw) {
+            const inferredPath = soundOggPath(namespace, soundId);
+            const idx = next.findIndex((f) => f.inferredPath === inferredPath);
+            const entry: StudioFile = { name: `${soundId}.ogg`, content: buffer, type: "raw", inferredPath };
+            if (idx !== -1) next[idx] = entry; else next.push(entry);
+          }
+          return next;
+        });
+
+        mutateSounds((draft) => {
+          for (const { soundId } of newRaw) {
+            draft[`${namespace}/${soundId}`] = { sounds: [soundKeyRef(namespace, soundId)] };
+          }
+        });
+      } catch (err) {
+        alert(err instanceof Error ? err.message : "No se ha podido convertir el audio");
+      } finally {
+        setConverting(false);
       }
-
-      mutateRawFiles((prev) => {
-        const next = [...prev];
-        for (const { soundId, buffer } of newRaw) {
-          const inferredPath = soundOggPath(namespace, soundId);
-          const idx = next.findIndex((f) => f.inferredPath === inferredPath);
-          const entry: StudioFile = { name: `${soundId}.ogg`, content: buffer, type: "raw", inferredPath };
-          if (idx !== -1) next[idx] = entry; else next.push(entry);
-        }
-        return next;
-      });
-
-      mutateSounds((draft) => {
-        for (const { soundId } of newRaw) {
-          draft[`${namespace}/${soundId}`] = { sounds: [soundKeyRef(namespace, soundId)] };
-        }
-      });
     })();
   };
 
@@ -80,16 +93,18 @@ export default function IASoundsEditor({ namespace, sounds, rawFiles, mutateSoun
       >
         <div className="flex justify-between items-center">
           <h4 className="eyebrow">
-            Sonidos custom <span className="text-ink-3 normal-case font-medium">(arrastra .ogg aquí — namespace {namespace})</span>
+            Sonidos custom <span className="text-ink-3 normal-case font-medium">(arrastra .ogg o .mp3 aquí — namespace {namespace})</span>
           </h4>
-          <button onClick={() => fileInputRef.current?.click()} className="badge badge-ia flex items-center gap-1.5">
-            <Upload className="w-3 h-3" /> Subir
+          <button onClick={() => fileInputRef.current?.click()} disabled={converting} className="badge badge-ia flex items-center gap-1.5 disabled:opacity-60">
+            {converting ? <Loader2 className="w-3 h-3 animate-spin" /> : <Upload className="w-3 h-3" />}
+            {converting ? "Convirtiendo…" : "Subir"}
           </button>
-          <input type="file" ref={fileInputRef} onChange={(e) => e.target.files && handleFiles(e.target.files)} className="hidden" accept=".ogg" multiple />
+          <input type="file" ref={fileInputRef} onChange={(e) => e.target.files && handleFiles(e.target.files)} className="hidden" accept=".ogg,.mp3,.wav,.m4a,.flac" multiple />
         </div>
         <p className="hint">
-          Cada .ogg se registra como un evento de sonido con el mismo id que el fichero — se reproduce
-          desde el plugin con la clave <code className="text-accent">{namespace}:&lt;id&gt;</code>.
+          Cada .ogg (o .mp3/.wav/.m4a/.flac, que se convierte automáticamente a .ogg mono) se registra
+          como un evento de sonido con el mismo id que el fichero — se reproduce desde el plugin con la
+          clave <code className="text-accent">{namespace}:&lt;id&gt;</code>.
         </p>
       </div>
 

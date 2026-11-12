@@ -34,6 +34,28 @@ export const craftResultRef = (kind: 'pod' | 'machine', id: string): string =>
 /** Clave namespaced de un evento de sonido de ItemsAdder, tal y como lo reproduce SoundUtils.playRandom en xLib. */
 export const soundKeyRef = (namespace: string, soundId: string): string => `${namespace}:${soundId}`;
 
+const AUDIO_EXTENSIONS_NEEDING_CONVERSION = ['.mp3', '.wav', '.m4a', '.flac'];
+
+export const needsAudioConversion = (fileName: string): boolean =>
+  AUDIO_EXTENSIONS_NEEDING_CONVERSION.some((ext) => fileName.toLowerCase().endsWith(ext));
+
+/**
+ * Sube un fichero de audio no-.ogg (mp3, wav...) al endpoint de conversión del Studio, que lo
+ * pasa por ffmpeg y lo devuelve como .ogg mono — mismo formato que espera ItemsAdder/xBoomBox.
+ * Usado por IASoundsEditor y BoomboxSongsEditor para que no haga falta convertir el audio a mano
+ * antes de subirlo.
+ */
+export const convertAudioToMonoOgg = async (file: File): Promise<ArrayBuffer> => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const res = await fetch('/api/studio/convert-audio', { method: 'POST', body: formData });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error || `No se ha podido convertir "${file.name}" a .ogg`);
+  }
+  return res.arrayBuffer();
+};
+
 /**
  * Espejo en TypeScript de xFoods/drops.yml (mob-drops + block-drops), leído por
  * MobDropListener/BlockDropListener. Cada ref de ítem acepta "namespace:key" completo o un id
