@@ -7,7 +7,7 @@ import {
   HeartPulse, Coins, Clock, UserCircle, Library,
   Smartphone, Album, Users, Search, ChevronDown, ChevronRight,
   Gavel, Hammer, Swords, Building2, Wrench, Car, Briefcase, Map,
-  Menu, X, Package
+  Menu, X, Package, Skull, Truck
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -53,10 +53,12 @@ const navigation: NavGroup[] = [
       { label: "RPX ClockIn", href: "/docs/rpx-clockin", icon: Clock },
       { label: "Police RPX",    href: "/docs/rpx-police",     icon: Shield },
       { label: "RPX Gangs",     href: "/docs/rpx-gangs",      icon: Swords },
+      { label: "RPX Crime",     href: "/docs/rpx-crime",      icon: Skull },
       { label: "RPX RealState", href: "/docs/rpx-realstate",  icon: Building2 },
       { label: "RPX Utils",     href: "/docs/rpx-utils",      icon: Wrench },
       { label: "RPX Vehicles",  href: "/docs/rpx-vehicles",   icon: Car },
       { label: "RPX SimpleJobs",href: "/docs/rpx-simplejobs", icon: Briefcase },
+      { label: "RPX Logistics", href: "/docs/rpx-logistics",  icon: Truck },
       { label: "RPXCourt",      href: "/docs/rpxcourt",       icon: Gavel },
       { label: "RPXCrafting",   href: "/docs/rpxcrafting",    icon: Hammer },
       { label: "Biblio RPX",    href: "/docs/rpx-biblio",     icon: Library },
