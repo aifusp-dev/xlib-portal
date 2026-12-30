@@ -94,7 +94,7 @@ const SECCIONES = [
   { id: 'xfooditems', label: 'xFoods',        color: 'var(--color-sec-items)',      desc: 'Ítems 100% en YAML de xFoods: papeles de receta y similares (mismo esquema que xCrops)' },
   { id: 'xitemsplugin', label: 'xItems',      color: 'var(--color-sec-items)',      desc: 'Ítems del plugin standalone xItems: sin mecánica de dominio, mismo esquema (también editable con /xitems editor en el juego)' },
   { id: 'xcooking', label: 'Cocina y dieta', color: 'var(--color-sec-foods)', desc: 'Calidad de la comida, niveles de cocina, dificultad y estados de dieta (xFoods/config.yml)' },
-  { id: 'xworkshop', label: 'Taller', color: 'var(--color-sec-items)', desc: 'Banco de armero y estaciones de xItems: recetas, minijuegos, probabilidad y dificultad' },
+  { id: 'xworkshop', label: 'xItems - Estaciones', color: 'var(--color-sec-items)', desc: 'Banco de armero y estaciones de xItems: recetas, minijuegos, probabilidad y dificultad' },
   { id: 'xholograms', label: 'Hologramas',    color: 'var(--color-sec-items)',      desc: 'Plantillas de xHolograms: texto, tamaño de click y comandos (%param% por colocación)' },
   { id: 'xboombox',   label: 'Boombox',       color: 'var(--color-sec-items)',      desc: 'Canciones de xBoomBox: sube el .ogg y los metadatos del disco' },
 ] as const;
@@ -124,7 +124,7 @@ const GROUPS = [
     members: ['ia'] as const,
   },
   {
-    id: 'workshop-group', label: 'Taller', color: 'var(--color-sec-items)',
+    id: 'workshop-group', label: 'xItems - Estaciones', color: 'var(--color-sec-items)',
     desc: 'Banco de armero y estaciones de xItems (recetas, minijuegos, probabilidad)',
     members: ['xworkshop'] as const,
   },
