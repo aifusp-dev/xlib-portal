@@ -27,6 +27,34 @@ const save = (files: PassthroughFile[], data: Obj): PassthroughFile[] => {
   return files.some((f) => f.path === CFG_PATH) ? files.map((f) => (f.path === CFG_PATH ? { ...f, content } : f)) : [...files, { path: CFG_PATH, content }];
 };
 
+
+/** Valores por defecto del plugin (los de xFoods/config.yml de fábrica): se muestran si el fichero del servidor no trae la sección. */
+const DEFAULTS: Obj = {
+  quality: { enabled: true, "default-ingredient": 0.5, step: 0.05, "stat-multiplier": { min: 0.75, max: 1.3 }, "expiry-multiplier": { min: 0.9, max: 1.3 },
+    "drop-roll": { enabled: true, min: 0.3, max: 0.9 },
+    states: { masterpiece: { min: 0.85, color: "&6" }, delicious: { min: 0.6, color: "&a" }, good: { min: 0.3, color: "&2" }, poor: { min: 0, color: "&7" } } },
+  cooking: { enabled: true, level: { "xp-base": 60, "max-level": 20, "quality-per-level": 0.012, "fail-reduction-per-level": 0.04, "speed-per-level": 0.01 },
+    "minigame-bonus": 0.08, "burn-penalty": 0.3, "failure-xp-factor": 0.3, jitter: 0.05,
+    "difficulty-levels": { trivial: { xp: 4, "quality-offset": 0.1 }, easy: { xp: 7, "quality-offset": 0.05 }, normal: { xp: 10, "quality-offset": 0 }, hard: { xp: 18, "quality-offset": -0.07 }, expert: { xp: 30, "quality-offset": -0.15 } } },
+  diet: { enabled: true, "half-life-minutes": 90, "per-bite-scale": 1.0, "check-interval-seconds": 60, "potion-effects": true,
+    states: {
+      vitamin_deficient: { "min-total": 30, max: { vitamins: 3 }, effects: ["WEAKNESS:0"] },
+      junk: { min: { carbs: 40 }, max: { proteins: 5, vitamins: 5 }, effects: ["MINING_FATIGUE:0"] },
+      sugar_rush: { min: { sugars: 45 }, effects: ["SPEED:0"] },
+      athlete: { min: { proteins: 30, vitamins: 10 }, effects: ["STRENGTH:0"] },
+      balanced: { min: { proteins: 15, carbs: 15, vitamins: 10 }, max: { sugars: 40 }, effects: ["RESISTANCE:0", "REGENERATION:0"] },
+    } },
+};
+const merge = (base: any, over: any): any => {
+  if (over === undefined) return structuredClone(base);
+  if (base && over && typeof base === "object" && typeof over === "object" && !Array.isArray(base) && !Array.isArray(over)) {
+    const out: Obj = structuredClone(base);
+    for (const k of Object.keys(over)) out[k] = k === "states" && base[k] ? over[k] : merge(base[k], over[k]);
+    return out;
+  }
+  return over;
+};
+
 interface Props { extraFiles: PassthroughFile[]; mutateExtra: (fn: (files: PassthroughFile[]) => PassthroughFile[]) => void; }
 type Tab = "quality" | "cooking" | "diet";
 
@@ -34,8 +62,9 @@ export default function FoodSettingsEditor({ extraFiles, mutateExtra }: Props) {
   const [tab, setTab] = useState<Tab>("quality");
   const cfg = useMemo(() => load(extraFiles), [extraFiles]);
   const mut = (fn: (c: Obj) => void) => mutateExtra((files) => { const next = structuredClone(load(files)); fn(next); return save(files, next); });
-  const sec = (k: string): Obj => cfg[k] || {};
+  const sec = (k: string): Obj => merge(DEFAULTS[k], cfg[k]);
   const set = (path: string[], v: unknown) => mut((c) => {
+    if (path[0] === "diet" && path[1] === "states" && !c.diet?.states) { c.diet = c.diet || {}; c.diet.states = structuredClone(DEFAULTS.diet.states); }
     let cur = c;
     for (let i = 0; i < path.length - 1; i++) { if (cur[path[i]] == null || typeof cur[path[i]] !== "object") cur[path[i]] = {}; cur = cur[path[i]]; }
     if (v === undefined) delete cur[path[path.length - 1]]; else cur[path[path.length - 1]] = v;

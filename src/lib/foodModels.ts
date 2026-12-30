@@ -18,9 +18,9 @@ export const firstColor = (s: unknown): string | undefined => {
 const NAMED: Record<string, string> = { gold: "#fa0", yellow: "#ff5", red: "#f55", green: "#5f5", aqua: "#5ff", blue: "#55f", white: "#fff", gray: "#aaa", light_purple: "#f5f", dark_red: "#a00", dark_green: "#0a0" };
 
 /** Mapa "ns:item" → recurso de ItemsAdder (model_path/textures) de todos los ítems cargados. */
-export const buildIaIndex = (iaItems: Record<string, Obj>): Map<string, Obj> => {
+export const buildIaIndex = (...sources: Record<string, Obj>[]): Map<string, Obj> => {
   const idx = new Map<string, Obj>();
-  for (const [key, doc] of Object.entries(iaItems)) {
+  for (const [key, doc] of sources.flatMap((x) => Object.entries(x))) {
     const ns = (doc as any)?.info?.namespace || key.split("/")[0];
     for (const [id, it] of Object.entries<any>((doc as any)?.items || {})) if (it?.resource) idx.set(`${ns}:${id}`, it.resource);
   }
@@ -81,4 +81,18 @@ export const flatTextureUrl = (mcPath: string | null, rawFiles: StudioFile[], de
     } catch { /* modelo ilegible: sin imagen */ }
   }
   return null;
+};
+
+/** Resuelve un ref de receta ("xfoods:harina", "xfoods:machine:griddle", "WHEAT") a su modelo y nombre legibles. */
+export const resolveRef = (ref: string, foods: Record<string, { config: Obj }>, iaIndex: Map<string, Obj>, machines: Record<string, { config: Obj }> = {}):
+  { mcPath: string | null; label: string; known: boolean } => {
+  const raw = String(ref || "");
+  const m = raw.match(/^xfoods:(?:(machine|item):)?(.+)$/i);
+  if (!m) return { mcPath: null, label: raw.replace(/^vanilla:/i, "").toLowerCase().replace(/_/g, " "), known: false };
+  const leaf = m[2];
+  const pool = m[1] === "machine" ? machines : foods;
+  const id = Object.keys(pool).find((k) => (k.split("/").pop() || k) === leaf);
+  if (!id) return { mcPath: null, label: leaf.replace(/_/g, " "), known: false };
+  const cfg = pool[id].config;
+  return { mcPath: resolveFoodModel(id, cfg, iaIndex), label: stripFormat(cfg["display-name"]) || leaf, known: true };
 };

@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 import { sanitizePath } from "@/lib/studio";
 import AutocompleteInput from "@/components/AutocompleteInput";
 import Field from "@/components/Field";
+import RecipeFlow from "@/components/RecipeFlow";
+import type { StudioFile } from "@/lib/studio";
 
 interface MachineIngredient { id?: string; amount?: number; }
 interface MachineRecipe {
@@ -33,11 +35,14 @@ interface MachineRecipesEditorProps {
   // estación seleccionada y lo muta in-place.
   mutate: (fn: (config: MachineConfig) => void) => void;
   foodOptions: string[];
+  /** Para dibujar cada receta con los modelos reales (opcionales: sin ellos solo se ven los nombres). */
+  resolve?: (ref: string) => { mcPath: string | null; label: string; known: boolean };
+  rawFiles?: StudioFile[];
 }
 
 const inputCls = "w-full bg-black/20 border border-line rounded-lg px-3 py-2 text-xs text-ink outline-none focus:border-accent/50";
 
-export default function MachineRecipesEditor({ config, mutate, foodOptions }: MachineRecipesEditorProps) {
+export default function MachineRecipesEditor({ config, mutate, foodOptions, resolve, rawFiles }: MachineRecipesEditorProps) {
   const isRefrigerator = !!config['is-refrigerator'];
 
   const toggleRefrigerator = (value: boolean) => {
@@ -123,6 +128,7 @@ export default function MachineRecipesEditor({ config, mutate, foodOptions }: Ma
                   <button onClick={() => removeRecipe(rid)} className="text-ink-3 hover:text-red-500 transition-colors"><Trash2 className="w-4 h-4" /></button>
                 </div>
                 <div className="p-6 space-y-5">
+                  <RecipeFlow recipe={recipe as any} resolve={resolve || ((r) => ({ mcPath: null, label: r, known: false }))} rawFiles={rawFiles || []} />
                   <div>
                     <div className="flex justify-between items-center mb-2">
                       <span className="text-[9px] font-black text-ink-2 uppercase tracking-widest">Ingredientes (cantidad exacta requerida)</span>

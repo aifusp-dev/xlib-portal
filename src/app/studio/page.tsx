@@ -45,7 +45,8 @@ import { Model3DViewer } from "@/components/Model3DViewer";
 import VisualPreview from "@/components/VisualPreview";
 import FoodGallery from "@/components/FoodGallery";
 import FoodHero from "@/components/FoodHero";
-import { buildIaIndex, resolveFoodModel } from "@/lib/foodModels";
+import MachineGallery from "@/components/MachineGallery";
+import { buildIaIndex, resolveFoodModel, resolveRef } from "@/lib/foodModels";
 import jsyaml from "js-yaml";
 import AutocompleteInput from "@/components/AutocompleteInput";
 import { MATERIALS, SOUNDS, PARTICLES } from "@/lib/minecraft";
@@ -1389,7 +1390,7 @@ export default function StudioWorkspace() {
     return [...MATERIALS, ...foodRefs, ...seedRefs, ...podRefs, ...machineRefs, ...customItemRefs, ...foodItemRefs];
   }, [foodIdOptions, projectState]);
 
-  const foodIaIndex = useMemo(() => buildIaIndex(projectState?.iaItems ?? {}), [projectState?.iaItems]);
+  const foodIaIndex = useMemo(() => buildIaIndex(projectState?.iaItems ?? {}, projectState?.iaFurnitures ?? {}), [projectState?.iaItems, projectState?.iaFurnitures]);
   const foodQuality = useMemo(() => {
     const f = projectState?.extraFiles.find((x) => x.path === 'xFoods/config.yml');
     if (!f) return undefined;
@@ -1661,7 +1662,7 @@ export default function StudioWorkspace() {
                 <div className="flex justify-between items-start border-b border-line pb-8">
                    <div className="flex gap-6 items-center flex-1">
                       <VisualPreview 
-                        mcPath={activeEditor === 'xfoods' ? (resolveFoodModel(String(selectedItem), selectedData.config, foodIaIndex) ?? selectedData.config.item?.material) : activeEditor === 'xitemsplugin' && selectedData.config['item-model'] ? resolveItemModel(selectedData.config['item-model'], projectState.rawFiles, selectedNamespace || projectState.projectName) : (activeEditor === 'ia' ? (selectedData.data.resource?.model_path || selectedData.data.resource?.textures?.[0]) : (activeEditor === 'xcrops' ? selectedData.config.seed?.material : ((activeEditor === 'xitems' || activeEditor === 'xfooditems' || activeEditor === 'xitemsplugin') ? selectedData.config.material : selectedData.config.item?.material)))}
+                        mcPath={(activeEditor === 'xfoods' || activeEditor === 'xmachines') ? (resolveFoodModel(String(selectedItem), selectedData.config, foodIaIndex) ?? selectedData.config.item?.material) : activeEditor === 'xitemsplugin' && selectedData.config['item-model'] ? resolveItemModel(selectedData.config['item-model'], projectState.rawFiles, selectedNamespace || projectState.projectName) : (activeEditor === 'ia' ? (selectedData.data.resource?.model_path || selectedData.data.resource?.textures?.[0]) : (activeEditor === 'xcrops' ? selectedData.config.seed?.material : ((activeEditor === 'xitems' || activeEditor === 'xfooditems' || activeEditor === 'xitemsplugin') ? selectedData.config.material : selectedData.config.item?.material)))}
                         rawFiles={projectState.rawFiles} 
                         namespace={activeEditor === 'ia' ? (selectedNamespace || projectState.projectName) : XFOODS_NAMESPACE}
                       />
@@ -1671,7 +1672,7 @@ export default function StudioWorkspace() {
                       </div>
                    </div>
                    <div className="flex flex-col gap-2">
-                        {activeEditor === 'xfoods' && (
+                        {(activeEditor === 'xfoods' || activeEditor === 'xmachines') && (
                             <button onClick={() => setSelectedItem(null)} className="btn btn-ghost">← Galería</button>
                         )}
                         {activeEditor !== 'ia' && (
@@ -1983,6 +1984,8 @@ export default function StudioWorkspace() {
                                 config={selectedData.config as { 'is-refrigerator'?: boolean; recipes?: Record<string, any> }}
                                 mutate={mutateSelectedConfig}
                                 foodOptions={foodIdOptions}
+                                resolve={(ref) => resolveRef(ref, projectState.foods, foodIaIndex, projectState.machines)}
+                                rawFiles={projectState.rawFiles}
                             />
                          </div>
                     )}
@@ -2406,6 +2409,8 @@ export default function StudioWorkspace() {
                 </div>
                 )}
              </div>
+           ) : activeEditor === 'xmachines' ? (
+             <MachineGallery machines={projectState.machines} iaIndex={foodIaIndex} rawFiles={projectState.rawFiles} onSelect={(id) => setSelectedItem(id)} onCreate={handleCreateNew} />
            ) : activeEditor === 'xfoods' ? (
              <FoodGallery foods={projectState.foods} iaItems={projectState.iaItems} rawFiles={projectState.rawFiles} onSelect={(id) => setSelectedItem(id)} onCreate={handleCreateNew} />
            ) : (

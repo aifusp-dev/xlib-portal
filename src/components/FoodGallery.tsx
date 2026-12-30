@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, Package, Utensils, Wheat, Box } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buildIaIndex, resolveFoodModel, flatTextureUrl, stripFormat, firstColor } from "@/lib/foodModels";
-import { modelThumb } from "@/lib/modelThumb";
+import FoodThumb from "@/components/FoodThumb";
 import type { StudioFile } from "@/lib/studio";
 
 type Obj = Record<string, any>;
@@ -14,33 +14,6 @@ interface Props {
   rawFiles: StudioFile[];
   onSelect: (id: string) => void;
   onCreate: () => void;
-}
-
-/** Imagen de una comida: miniatura 3D renderizada al hacerse visible; si el modelo es plano, su textura. */
-function FoodThumb({ mcPath, rawFiles }: { mcPath: string | null; rawFiles: StudioFile[] }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [src, setSrc] = useState<string | null>(null);
-  const [resolved, setResolved] = useState(false);
-  const flat = useMemo(() => flatTextureUrl(mcPath, rawFiles), [mcPath, rawFiles]);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !mcPath) return;
-    let dead = false;
-    const io = new IntersectionObserver((entries) => {
-      if (!entries[0].isIntersecting) return;
-      io.disconnect();
-      modelThumb(mcPath, rawFiles).then((u) => { if (dead) return; if (u) setSrc(u); setResolved(true); });
-    }, { rootMargin: "200px" });
-    io.observe(el);
-    return () => { dead = true; io.disconnect(); };
-  }, [mcPath, rawFiles]);
-  const url = src || (resolved ? flat : null);
-  return (
-    <div ref={ref} className="w-full h-full flex items-center justify-center">
-      {url ? <img src={url} alt="" className={cn("max-h-[85%] max-w-[85%] object-contain image-pixelated group-hover:scale-110 transition-transform",)} />
-           : <Package className="w-7 h-7 text-ink-3" />}
-    </div>
-  );
 }
 
 type Kind = "all" | "meal" | "ingredient";
