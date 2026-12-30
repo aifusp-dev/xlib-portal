@@ -114,8 +114,8 @@ const GROUPS = [
     members: ['xfoods', 'xmachines', 'xdrops', 'xcrops', 'xpods', 'xautomation', 'xcooking'] as const,
   },
   {
-    id: 'items-group', label: 'Items', color: 'var(--color-sec-items)',
-    desc: 'Ítems 100% en YAML (xLib): material, lore y acciones, de xFoods o de xCrops',
+    id: 'items-group', label: 'xItems', color: 'var(--color-sec-items)',
+    desc: 'Ítems 100% en YAML (xLib): los de xFoods, los de xCrops y los del propio xItems',
     members: ['xfooditems', 'xitems', 'xitemsplugin'] as const,
   },
   {
