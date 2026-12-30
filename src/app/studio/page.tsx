@@ -43,6 +43,10 @@ import SyncModal from "@/components/SyncModal";
 import OrphanFilesModal from "@/components/OrphanFilesModal";
 import { Model3DViewer } from "@/components/Model3DViewer";
 import VisualPreview from "@/components/VisualPreview";
+import FoodGallery from "@/components/FoodGallery";
+import FoodHero from "@/components/FoodHero";
+import { buildIaIndex, resolveFoodModel } from "@/lib/foodModels";
+import jsyaml from "js-yaml";
 import AutocompleteInput from "@/components/AutocompleteInput";
 import { MATERIALS, SOUNDS, PARTICLES } from "@/lib/minecraft";
 import CropStagesEditor from "@/components/CropStagesEditor";
@@ -1385,6 +1389,13 @@ export default function StudioWorkspace() {
     return [...MATERIALS, ...foodRefs, ...seedRefs, ...podRefs, ...machineRefs, ...customItemRefs, ...foodItemRefs];
   }, [foodIdOptions, projectState]);
 
+  const foodIaIndex = useMemo(() => buildIaIndex(projectState?.iaItems ?? {}), [projectState?.iaItems]);
+  const foodQuality = useMemo(() => {
+    const f = projectState?.extraFiles.find((x) => x.path === 'xFoods/config.yml');
+    if (!f) return undefined;
+    try { return (jsyaml.load(f.content) as any)?.quality; } catch { return undefined; }
+  }, [projectState?.extraFiles]);
+
   const linkedIaItemEntry = selectedItem && projectState
     ? (projectState.iaItems[`${XFOODS_NAMESPACE}/${leafId(selectedItem)}`] as any)?.items?.[leafId(selectedItem)]
     : undefined;
@@ -1650,7 +1661,7 @@ export default function StudioWorkspace() {
                 <div className="flex justify-between items-start border-b border-line pb-8">
                    <div className="flex gap-6 items-center flex-1">
                       <VisualPreview 
-                        mcPath={activeEditor === 'xitemsplugin' && selectedData.config['item-model'] ? resolveItemModel(selectedData.config['item-model'], projectState.rawFiles, selectedNamespace || projectState.projectName) : (activeEditor === 'ia' ? (selectedData.data.resource?.model_path || selectedData.data.resource?.textures?.[0]) : (activeEditor === 'xcrops' ? selectedData.config.seed?.material : ((activeEditor === 'xitems' || activeEditor === 'xfooditems' || activeEditor === 'xitemsplugin') ? selectedData.config.material : selectedData.config.item?.material)))}
+                        mcPath={activeEditor === 'xfoods' ? (resolveFoodModel(String(selectedItem), selectedData.config, foodIaIndex) ?? selectedData.config.item?.material) : activeEditor === 'xitemsplugin' && selectedData.config['item-model'] ? resolveItemModel(selectedData.config['item-model'], projectState.rawFiles, selectedNamespace || projectState.projectName) : (activeEditor === 'ia' ? (selectedData.data.resource?.model_path || selectedData.data.resource?.textures?.[0]) : (activeEditor === 'xcrops' ? selectedData.config.seed?.material : ((activeEditor === 'xitems' || activeEditor === 'xfooditems' || activeEditor === 'xitemsplugin') ? selectedData.config.material : selectedData.config.item?.material)))}
                         rawFiles={projectState.rawFiles} 
                         namespace={activeEditor === 'ia' ? (selectedNamespace || projectState.projectName) : XFOODS_NAMESPACE}
                       />
@@ -1660,6 +1671,9 @@ export default function StudioWorkspace() {
                       </div>
                    </div>
                    <div className="flex flex-col gap-2">
+                        {activeEditor === 'xfoods' && (
+                            <button onClick={() => setSelectedItem(null)} className="btn btn-ghost">← Galería</button>
+                        )}
                         {activeEditor !== 'ia' && (
                             <button onClick={() => setIsPublishModalOpen(true)} className="btn btn-ghost text-accent"><Rocket className="w-3 h-3"/> Publicar en Descubrir</button>
                         )}
@@ -1697,6 +1711,7 @@ export default function StudioWorkspace() {
 
                     {activeEditor === 'xfoods' && (
                         <>
+                        <FoodHero config={selectedData.config} quality={foodQuality} />
                         <div className="grid grid-cols-4 gap-4">
                             <div className="bg-surface-2 p-3 rounded-[6px] border border-line"><label className="label">Nivel Comida</label><input type="number" value={selectedData.config.stats?.['food-level'] || 0} onChange={(e) => updateField('config.stats.food-level', parseInt(e.target.value))} className="input" /></div>
                             <div className="bg-surface-2 p-3 rounded-[6px] border border-line"><label className="label">Saturación</label><input type="number" step="0.1" value={selectedData.config.stats?.saturation || 0} onChange={(e) => updateField('config.stats.saturation', parseFloat(e.target.value))} className="input" /></div>
@@ -2391,6 +2406,8 @@ export default function StudioWorkspace() {
                 </div>
                 )}
              </div>
+           ) : activeEditor === 'xfoods' ? (
+             <FoodGallery foods={projectState.foods} iaItems={projectState.iaItems} rawFiles={projectState.rawFiles} onSelect={(id) => setSelectedItem(id)} onCreate={handleCreateNew} />
            ) : (
              <div className="h-full flex flex-col items-center justify-center text-center space-y-6 opacity-30 grayscale scale-95 transition-all py-20"><div className="bg-white/5 p-10 rounded-full border border-line animate-pulse"><Package className="w-20 h-20 text-ink-3" /></div><div className="space-y-2"><h3 className="text-lg font-medium text-ink-2">Selecciona un elemento</h3><p className="text-[13px] text-ink-3">Explora las categorías para iniciar la edición profesional.</p></div></div>
            )}
