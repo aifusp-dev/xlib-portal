@@ -52,6 +52,7 @@ import DropsEditor from "@/components/DropsEditor";
 import ItemActionsEditor, { ItemActionsConfig } from "@/components/ItemActionsEditor";
 import ItemAppearancePanel from "@/components/ItemAppearancePanel";
 import WorkshopEditor from "@/components/WorkshopEditor";
+import FoodSettingsEditor from "@/components/FoodSettingsEditor";
 import { loadDoc } from "@/lib/workshop";
 import { listItemModels, resolveItemModel } from "@/lib/itemModels";
 import InitialStateEditor, { InitialStateConfig } from "@/components/InitialStateEditor";
@@ -92,6 +93,7 @@ const SECCIONES = [
   { id: 'xitems',     label: 'xCrops',        color: 'var(--color-sec-items)',      desc: 'Ítems 100% en YAML de xFoodsCrops: material, lore y sus acciones (triggers, estado, comandos)' },
   { id: 'xfooditems', label: 'xFoods',        color: 'var(--color-sec-items)',      desc: 'Ítems 100% en YAML de xFoods: papeles de receta y similares (mismo esquema que xCrops)' },
   { id: 'xitemsplugin', label: 'xItems',      color: 'var(--color-sec-items)',      desc: 'Ítems del plugin standalone xItems: sin mecánica de dominio, mismo esquema (también editable con /xitems editor en el juego)' },
+  { id: 'xcooking', label: 'Cocina y dieta', color: 'var(--color-sec-foods)', desc: 'Calidad de la comida, niveles de cocina, dificultad y estados de dieta (xFoods/config.yml)' },
   { id: 'xworkshop', label: 'Taller', color: 'var(--color-sec-items)', desc: 'Banco de armero y estaciones de xItems: recetas, minijuegos, probabilidad y dificultad' },
   { id: 'xholograms', label: 'Hologramas',    color: 'var(--color-sec-items)',      desc: 'Plantillas de xHolograms: texto, tamaño de click y comandos (%param% por colocación)' },
   { id: 'xboombox',   label: 'Boombox',       color: 'var(--color-sec-items)',      desc: 'Canciones de xBoomBox: sube el .ogg y los metadatos del disco' },
@@ -109,7 +111,7 @@ const GROUPS = [
   {
     id: 'xfoods-group', label: 'xFoods', color: 'var(--color-sec-foods)',
     desc: 'Comidas, estaciones, drops, cultivos, maceteros y automatización (xFoods + xFoodsCrops)',
-    members: ['xfoods', 'xmachines', 'xdrops', 'xcrops', 'xpods', 'xautomation'] as const,
+    members: ['xfoods', 'xmachines', 'xdrops', 'xcrops', 'xpods', 'xautomation', 'xcooking'] as const,
   },
   {
     id: 'items-group', label: 'Items', color: 'var(--color-sec-items)',
@@ -335,7 +337,7 @@ const currentIAKeyName = "items";
 // --- MAIN PAGE ---
 export default function StudioWorkspace() {
   const [projectState, setProjectState] = useState<EcosystemState | null>(null);
-  const [activeEditor, setActiveEditor] = useState<PluginEditor | 'ia' | 'xdrops' | 'xholograms' | 'xboombox' | 'xworkshop'>('xfoods');
+  const [activeEditor, setActiveEditor] = useState<PluginEditor | 'ia' | 'xdrops' | 'xholograms' | 'xboombox' | 'xworkshop' | 'xcooking'>('xfoods');
   const [hologramSubTab, setHologramSubTab] = useState<'templates' | 'placements'>('templates');
   const [activeCategory, setActiveCategory] = useState<string>("items"); 
   const [selectedItem, setSelectedItem] = useState<string | null>(null);
@@ -1097,7 +1099,7 @@ export default function StudioWorkspace() {
   };
 
   const filteredItems = useMemo(() => {
-    if (!projectState || activeEditor === 'xdrops' || activeEditor === 'xholograms' || activeEditor === 'xboombox' || activeEditor === 'xworkshop') return [];
+    if (!projectState || activeEditor === 'xdrops' || activeEditor === 'xholograms' || activeEditor === 'xboombox' || activeEditor === 'xworkshop' || activeEditor === 'xcooking') return [];
     if (activeEditor === 'ia') {
         if (!selectedNamespace) return [];
         const result: [string, any][] = [];
@@ -1122,13 +1124,13 @@ export default function StudioWorkspace() {
   }, [projectState, activeEditor, activeCategory, selectedNamespace, searchTerm]);
 
   const selectedData = useMemo(() => {
-    if (!selectedItem || !projectState || activeEditor === 'xdrops' || activeEditor === 'xholograms' || activeEditor === 'xboombox' || activeEditor === 'xworkshop') return null;
+    if (!selectedItem || !projectState || activeEditor === 'xdrops' || activeEditor === 'xholograms' || activeEditor === 'xboombox' || activeEditor === 'xworkshop' || activeEditor === 'xcooking') return null;
     if (activeEditor === 'ia') return filteredItems.find(([id]) => id === selectedItem)?.[1];
     return mapFor(projectState, activeEditor as PluginEditor)[selectedItem];
   }, [selectedItem, filteredItems, activeEditor, projectState]);
 
   const groupedX = useMemo(() => {
-    if (!projectState || activeEditor === 'ia' || activeEditor === 'xdrops' || activeEditor === 'xholograms' || activeEditor === 'xboombox' || activeEditor === 'xworkshop') return {};
+    if (!projectState || activeEditor === 'ia' || activeEditor === 'xdrops' || activeEditor === 'xholograms' || activeEditor === 'xboombox' || activeEditor === 'xworkshop' || activeEditor === 'xcooking') return {};
     const targetMap = mapFor(projectState, activeEditor as PluginEditor);
     const groups: Record<string, string[]> = {};
     Object.entries(targetMap).forEach(([id, data]) => {
@@ -1432,6 +1434,7 @@ export default function StudioWorkspace() {
   const countFor = (id: string): number => {
     if (id === 'ia') return Object.keys(projectState.iaItems).length + Object.keys(projectState.iaBlocks).length + Object.keys(projectState.iaFurnitures).length;
     if (id === 'xdrops') return Object.keys(projectState.drops.mobDrops.replacements).length + Object.keys(projectState.drops.blockDrops.drops).length;
+    if (id === 'xcooking') return projectState.extraFiles.some((f) => f.path === 'xFoods/config.yml') ? 3 : 0;
     if (id === 'xworkshop') return Object.keys(loadDoc(projectState.extraFiles, 'recipes').recipes || {}).length;
     if (id === 'xholograms') return Object.keys(projectState.holograms).length;
     if (id === 'xboombox') return Object.keys(projectState.songs).length;
@@ -1439,7 +1442,7 @@ export default function StudioWorkspace() {
   };
 
   const selectEditor = (id: string) => {
-    setActiveEditor(id as PluginEditor | 'ia' | 'xdrops' | 'xholograms' | 'xboombox' | 'xworkshop');
+    setActiveEditor(id as PluginEditor | 'ia' | 'xdrops' | 'xholograms' | 'xboombox' | 'xworkshop' | 'xcooking');
     setSelectedItem(null);
   };
 
@@ -1504,7 +1507,11 @@ export default function StudioWorkspace() {
         </div>
       </header>
 
-      {activeEditor === 'xworkshop' ? (
+      {activeEditor === 'xcooking' ? (
+      <div className="flex-1 panel overflow-hidden p-6 overflow-y-auto">
+        <FoodSettingsEditor extraFiles={projectState.extraFiles} mutateExtra={mutateExtraFiles} />
+      </div>
+      ) : activeEditor === 'xworkshop' ? (
       <div className="flex-1 panel overflow-hidden p-6 overflow-y-auto">
         <WorkshopEditor
           extraFiles={projectState.extraFiles}

@@ -16,6 +16,10 @@ interface MachineRecipe {
   'use-minigame'?: boolean;
   sounds?: { start?: string; finish?: string };
   'required-permission'?: string;
+  difficulty?: string;
+  'required-level'?: number;
+  xp?: number;
+  'fail-chance'?: number;
 }
 
 interface MachineConfig {
@@ -163,6 +167,27 @@ export default function MachineRecipesEditor({ config, mutate, foodOptions }: Ma
                     <input type="checkbox" checked={!!recipe['use-minigame']} onChange={(e) => setRecipeField(rid, ['use-minigame'], e.target.checked)} className="rounded bg-black border-line-strong" />
                     <span className="text-[10px] font-bold text-ink-2 uppercase">Requiere minijuego (BossBar)</span>
                   </label>
+
+                  <div className="pt-3 border-t border-line space-y-3">
+                    <span className="text-[9px] font-black text-ink-2 uppercase tracking-widest">Cocina: dificultad y nivel</span>
+                    <div className="grid grid-cols-4 gap-3">
+                      <Field label="Dificultad">
+                        <select value={recipe.difficulty || ''} onChange={(e) => setRecipeField(rid, ['difficulty'], e.target.value || undefined)} className={inputCls}>
+                          <option value="">(normal)</option>
+                          {['trivial', 'easy', 'normal', 'hard', 'expert'].map((d) => <option key={d} value={d}>{d}</option>)}
+                        </select>
+                      </Field>
+                      <Field label="Nivel requerido">
+                        <input type="number" min={1} value={recipe['required-level'] ?? ''} placeholder="1" onChange={(e) => setRecipeField(rid, ['required-level'], e.target.value === '' ? undefined : parseInt(e.target.value))} className={inputCls} />
+                      </Field>
+                      <Field label="XP al cocinar">
+                        <input type="number" min={0} value={recipe.xp ?? ''} placeholder="por dificultad" onChange={(e) => setRecipeField(rid, ['xp'], e.target.value === '' ? undefined : parseInt(e.target.value))} className={inputCls} />
+                      </Field>
+                      <Field label={`Fallo base: ${Math.round((recipe['fail-chance'] ?? 0) * 100)} %`}>
+                        <input type="range" min={0} max={1} step={0.05} value={recipe['fail-chance'] ?? 0} onChange={(e) => setRecipeField(rid, ['fail-chance'], parseFloat(e.target.value) || undefined)} className="w-full" />
+                      </Field>
+                    </div>
+                  </div>
 
                   <div className="grid grid-cols-2 gap-3 pt-3 border-t border-line">
                     <Field label="Sonido al Empezar">
